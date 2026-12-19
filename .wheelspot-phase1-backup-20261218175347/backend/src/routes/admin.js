@@ -1,0 +1,10 @@
+import { Router } from 'express';
+import ParkingLocation from '../models/ParkingLocation.js';
+import User from '../models/User.js';
+import { requireAuth, allowRoles } from '../middleware/auth.js';
+const router=Router(); router.use(requireAuth,allowRoles('admin'));
+router.get('/dashboard',async(req,res,next)=>{try{const [users,owners,all]=await Promise.all([User.countDocuments(),User.countDocuments({role:'owner'}),ParkingLocation.find({isDemo:false}).lean()]);res.json({data:{totalUsers:users,totalOwners:owners,totalSubmitted:all.length,approved:all.filter(x=>x.approvalStatus==='approved').length,pending:all.filter(x=>x.approvalStatus==='pending').length,rejected:all.filter(x=>x.approvalStatus==='rejected').length,totalCapacity:all.reduce((n,x)=>n+x.capacity,0)}})}catch(e){next(e)}});
+router.get('/parking',async(req,res,next)=>{try{res.json({data:await ParkingLocation.find({isDemo:false}).populate('owner','name email').sort({createdAt:-1}).lean()})}catch(e){next(e)}});
+router.patch('/parking/:id/:action',async(req,res,next)=>{try{const status={approve:'approved',reject:'rejected',suspend:'suspended'}[req.params.action];if(!status)return res.status(400).json({message:'Unsupported review action.'});const p=await ParkingLocation.findOneAndUpdate({_id:req.params.id,isDemo:false},{approvalStatus:status,verificationStatus:status==='approved'?'Admin Reviewed':'Verification Pending'},{new:true});if(!p)return res.status(404).json({message:'Submitted location not found.'});console.log(JSON.stringify({event:'parking_review',adminId:req.user.id,locationId:p.id,status,at:new Date().toISOString()}));res.json({data:p,message:`Location marked ${status}.`})}catch(e){next(e)}});
+router.get('/users',async(req,res,next)=>{try{res.json({data:await User.find().select('-passwordHash').sort({createdAt:-1}).lean()})}catch(e){next(e)}});
+export default router;

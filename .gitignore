@@ -1,0 +1,10 @@
+node_modules/
+.next/
+out/
+.env
+.env.*
+!.env.example
+backend/src/uploads/*
+!backend/src/uploads/.gitkeep
+*.log
+.DS_Store
